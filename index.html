@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Céu do Cânion</title>
+<meta name="description" content="Aponte o iPhone e ache os satélites, a Lua e os planetas da noite de 22 de dezembro no Cânion do Poti.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Céu do Cânion">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0d14">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-180.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="ceu" aria-label="Mapa do céu na direção em que o celular aponta"></canvas>
+
+<header id="topo" hidden>
+  <div class="linha"><strong id="alvo-nome"></strong><span id="relogio"></span></div>
+  <p id="contagem"></p>
+  <p id="guia" aria-live="off"></p>
+</header>
+
+<footer id="base" hidden>
+  <p id="aviso" role="status"></p>
+  <div id="alvos" role="group" aria-label="O que procurar"></div>
+  <div id="botoes">
+    <button id="b-alinhar">Alinhar</button>
+    <button id="b-ensaio">Ensaiar</button>
+    <button id="b-vermelho" aria-pressed="false">Luz vermelha</button>
+    <button id="b-lista">Horários</button>
+  </div>
+</footer>
+
+<section id="entrada" class="folha">
+  <h1>Céu do Cânion</h1>
+  <p class="grande">Aponte o celular para o céu e siga a seta.</p>
+  <div id="destaque"></div>
+  <button id="b-comecar" class="principal">Começar</button>
+  <p class="nota">O iPhone vai pedir acesso ao movimento e à orientação. Toque em <b>Permitir</b>.</p>
+  <p id="offline" class="nota" role="status">Guardando no celular…</p>
+  <div id="instalar" class="nota" hidden>Para usar sem internet: toque em <b>Compartilhar</b>, depois <b>Adicionar à Tela de Início</b>, e abra pelo ícone uma vez ainda com internet.</div>
+</section>
+
+<section id="lista" class="folha" hidden>
+  <h2>Horários</h2>
+  <div id="locais" role="group" aria-label="Onde você está"></div>
+  <div id="tabela"></div>
+  <p class="nota" id="orbita-info"></p>
+  <button class="principal" data-fechar="lista">Voltar ao céu</button>
+</section>
+
+<section id="alinhar" class="folha baixa" hidden>
+  <h2>Alinhar a bússola</h2>
+  <p>Escolha algo que você <b>está vendo de verdade</b>, ponha no centro da mira apontando o celular e toque em <b>Está na mira</b>.</p>
+  <div id="ref" role="group" aria-label="Referência"></div>
+  <button id="b-mira" class="principal">Está na mira</button>
+  <div class="dupla"><button id="b-auto">Usar a bússola</button><button data-fechar="alinhar">Fechar</button></div>
+</section>
+<script src="astro.js"></script>
+<script src="dados.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
