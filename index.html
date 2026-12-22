@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="icon" href="icone-180.png">
-<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="visual.css">
 </head>
 <body>
 <canvas id="ceu" aria-label="Mapa do céu na direção em que o celular aponta"></canvas>
@@ -26,7 +26,7 @@
 </header>
 
 <footer id="base" hidden>
-  <p id="aviso" role="status"></p>
+  <div id="faixa"><p id="aviso" role="status"></p><div id="modo" role="group" aria-label="Como mover o mapa"></div></div>
   <div id="alvos" role="group" aria-label="O que procurar"></div>
   <div id="botoes">
     <button id="b-alinhar">Alinhar</button>
@@ -62,7 +62,7 @@
   <div class="dupla"><button id="b-auto">Usar a bússola</button><button data-fechar="alinhar">Fechar</button></div>
 </section>
 <script src="astro.js"></script>
-<script src="dados.js"></script>
-<script src="app.js"></script>
+<script src="mapa.js"></script>
+<script src="ceu.js"></script>
 </body>
 </html>
