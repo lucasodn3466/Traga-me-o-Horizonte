@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="visual.css">
 </head>
 <body>
+<video id="camera" playsinline muted autoplay hidden></video>
 <canvas id="ceu" aria-label="Mapa do céu na direção em que o celular aponta"></canvas>
 
 <header id="topo" hidden>
@@ -55,8 +56,9 @@
 </section>
 
 <section id="alinhar" class="folha baixa" hidden>
-  <h2>Alinhar a bússola</h2>
-  <p>Escolha algo que você <b>está vendo de verdade</b>, ponha no centro da mira apontando o celular e toque em <b>Está na mira</b>.</p>
+  <h2>Alinhar</h2>
+  <p id="alinhar-txt"></p>
+  <p id="alinhar-erro" role="alert" hidden></p>
   <div id="ref" role="group" aria-label="Referência"></div>
   <button id="b-mira" class="principal">Está na mira</button>
   <div class="dupla"><button id="b-auto">Usar a bússola</button><button data-fechar="alinhar">Fechar</button></div>

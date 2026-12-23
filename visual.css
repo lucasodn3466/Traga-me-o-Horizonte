@@ -4,6 +4,8 @@
 html,body{margin:0;height:100%;overflow:hidden;background:var(--fundo);color:var(--texto);font:16px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
 /* Tudo vira vermelho, inclusive o mapa, para não ofuscar no escuro. */
 body.vermelho::after{content:"";position:fixed;inset:0;background:#e02a10;mix-blend-mode:multiply;pointer-events:none;z-index:9}
+#camera{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#alinhar p{margin:0 auto 10px}#alinhar-erro{color:var(--ouro);font-weight:650}
 #ceu{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 header{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 16px 28px;background:linear-gradient(#0b0d14e6 60%,#0b0d1400);pointer-events:none}
 .linha{display:flex;justify-content:space-between;align-items:baseline;gap:12px}

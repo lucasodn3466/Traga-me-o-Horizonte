@@ -7,6 +7,7 @@ const rumo = az => RUMOS[Math.round(mod(az) / 45) % 8];
 
 let local = LOCAIS.canion, sat = null, passes = [], alvo = 'starlink', ensaio = null, lidoEm = 0;
 let sensor = null, desvio = null, manual = false, arrasto = { az: 250, alt: 35 }, olho = null;
+let longe = 0, saiu = false, rastro = [], video = null; // rastro: para onde o celular apontou no último segundo
 let dedo = false, voo = null, troca = null; // dedo: o mapa segue o toque; voo: viagem até um alvo; troca: passagem suave entre os modos
 const livre = () => dedo || !sensor;
 const agora = () => ensaio ? ensaio.t0 + (performance.now() - ensaio.p0) * ensaio.vel : Date.now();
@@ -52,14 +53,17 @@ function aoMover(e) {
   const b = base(e);
   // A bússola só é confiável com o celular deitado; de pé, vale o giroscópio.
   const h = e.webkitCompassHeading;
-  if (!manual && h != null && h >= 0 && (e.webkitCompassAccuracy ?? 0) >= 0 && b.Z[2] > .72) {
+  if (h != null && h >= 0 && (e.webkitCompassAccuracy ?? 0) >= 0 && b.Z[2] > .72) {
     const alvoOff = h + DECLINACAO - Math.atan2(b.Y[0], b.Y[1]) / RAD;
-    desvio = desvio == null ? mod(alvoOff) : mod(desvio + D2(mod(alvoOff), desvio) * .08);
+    // O iPhone pode zerar o giroscópio quando o app sai da tela: se o alinhamento ficou muito longe da bússola, ele não vale mais.
+    if (manual && Math.abs(D2(mod(alvoOff), desvio)) > 35) { if (++longe > 45) { manual = false; desvio = null; } } else longe = 0;
+    if (!manual) desvio = desvio == null ? mod(alvoOff) : mod(desvio + D2(mod(alvoOff), desvio) * .08);
   }
   const mix = (p, q) => q.map((v, k) => p[k] + (v - p[k]) * .35);
   const primeiro = !sensor;
   sensor = sensor ? { X: mix(sensor.X, b.X), Y: mix(sensor.Y, b.Y), Z: mix(sensor.Z, b.Z) } : b;
   if (primeiro) montarModo();
+  const n = performance.now(); rastro.push([n, b.Z.map(v => -v)]); while (n - rastro[0][0] > 900) rastro.shift();
 }
 // Vetores da câmera no mundo (leste, norte, cima): direita, cima da tela e frente.
 function cameraDoModo() {
@@ -274,6 +278,7 @@ function pintarStarlinks(p, t) {
 function desenhar(ms) {
   const t = agora(); girarCeu(t); olho = camera();
   if (ensaio && t > ensaio.fim) pararEnsaio();
+  if (video) { pintarCamera(t); return requestAnimationFrame(desenhar); }
   const mira = 26 * Math.max(1, Math.sqrt(zoom)); // cresce com o zoom para não cobrir a Lua e os planetas
   pintarFundo();
   for (const a of [30, 60]) curva(faixa(72, k => ({ az: k * 5, alt: a })), 'rgba(190,205,245,.13)', 1);
@@ -306,6 +311,34 @@ function desenhar(ms) {
   requestAnimationFrame(desenhar);
 }
 
+/* ---------- Alinhar pela câmera ---------- */
+const alturaDe = f => Math.asin(lim(f[2] / Math.hypot(...f), -1, 1)) / RAD;
+function pintarCamera(t) {
+  cx.clearRect(0, 0, W, H); const c = [W / 2, H / 2], p = CORPOS[ref].pos(t), dv = p.alt - alturaDe(olho.f), certa = Math.abs(dv) < 4;
+  for (const [cor, l] of [['rgba(0,0,0,.6)', 6], [certa ? '#ffc65c' : '#fff', 3]]) {
+    cx.strokeStyle = cor; cx.lineWidth = l; cx.beginPath(); cx.arc(...c, 34, 0, 7);
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cx.moveTo(c[0] + x * 34, c[1] + y * 34); cx.lineTo(c[0] + x * 50, c[1] + y * 50); } cx.stroke();
+  }
+  muda('relogio', hora(t, true)); muda('alvo-nome', CORPOS[ref].nome); muda('contagem', `Ponha ${ARTIGO[ref]} dentro do círculo`);
+  muda('guia', certa ? 'Altura certa. Gire para os lados.' : `${dv > 0 ? 'Suba' : 'Desça'} ${Math.round(Math.abs(dv))}°`); // a altura não depende da bússola
+}
+const ARTIGO = { lua: 'a Lua', saturno: 'Saturno', jupiter: 'Júpiter', sirius: 'Sirius' };
+let pedido = 0;
+async function ligarCamera() {
+  const n = ++pedido; textoAlinhar('Abrindo a câmera…');
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } });
+    if (n !== pedido || $('alinhar').hidden) return s.getTracks().forEach(x => x.stop());
+    video = s; const v = $('camera'); v.srcObject = s; v.hidden = false; await v.play().catch(() => { }); textoAlinhar();
+  } catch { if (n === pedido) textoAlinhar(); }
+}
+function desligarCamera() { pedido++; video?.getTracks().forEach(x => x.stop()); video = null; const v = $('camera'); v.srcObject = null; v.hidden = true; }
+function textoAlinhar(s) {
+  muda('alinhar-txt', s || (video ? `Aponte até ver ${ARTIGO[ref]} de verdade dentro do círculo, segure firme e toque em Está na mira.` : `Sem a câmera: aponte o topo das costas do celular para ${ARTIGO[ref]} de verdade, até ficar no rumo do círculo, e toque em Está na mira.`));
+}
+function erroAlinhar(s) { muda('alinhar-erro', s || ''); $('alinhar-erro').hidden = !s; }
+function fecharAlinhar() { desligarCamera(); erroAlinhar(); $('alinhar').hidden = true; }
+
 /* ---------- Textos ---------- */
 const muda = (id, s) => { const e = $(id); if (e.textContent !== s) e.textContent = s; };
 function falta(ms) {
@@ -336,7 +369,7 @@ function painel(t, a, perto) {
     }
   }
   muda('guia', g);
-  muda('aviso', !sensor ? 'Sem sensor de movimento. Arraste o céu com o dedo.' : dedo ? 'Modo livre: a seta não segue o celular.' : desvio == null ? 'Deite o celular com a tela para cima por 3 segundos para ler a bússola.' : manual ? '' : 'A bússola pode errar uns 10°. Alinhe com a Lua.');
+  muda('aviso', !sensor ? 'Sem sensor de movimento. Arraste o céu com o dedo.' : dedo ? 'Modo livre: a seta não segue o celular.' : manual && saiu ? 'Você saiu do app. Se o mapa entortou, toque em Alinhar.' : desvio == null ? 'Deite o celular com a tela para cima por 3 segundos para ler a bússola.' : manual ? '' : 'A bússola pode errar uns 10°. Alinhe com a Lua.');
 }
 
 function grupo(el, itens, ativo, aoTocar) {
@@ -346,7 +379,7 @@ function grupo(el, itens, ativo, aoTocar) {
 }
 function montarAlvos() { grupo('alvos', [['starlink', 'Starlinks'], ...Object.entries(CORPOS).map(([k, v]) => [k, v.nome])], alvo, k => { alvo = k; montarAlvos(); voarAte(agora()); }); }
 let ref = 'lua';
-function montarRef() { grupo('ref', [['lua', 'Lua'], ['saturno', 'Saturno'], ['jupiter', 'Júpiter'], ['sirius', 'Sirius']], ref, k => { ref = k; alvo = k; montarRef(); montarAlvos(); }); }
+function montarRef() { grupo('ref', [['lua', 'Lua'], ['saturno', 'Saturno'], ['jupiter', 'Júpiter'], ['sirius', 'Sirius']], ref, k => { ref = k; alvo = k; montarRef(); montarAlvos(); erroAlinhar(); textoAlinhar(); }); }
 function montarLocais() {
   grupo('locais', [...Object.entries(LOCAIS).map(([k, v]) => [k, v.nome]), ['gps', 'Onde estou']], Object.keys(LOCAIS).find(k => LOCAIS[k] === local) || 'gps', k => {
     if (k !== 'gps') { local = LOCAIS[k]; montarLocais(); return recalcular(); }
@@ -390,13 +423,19 @@ $('b-ensaio').onclick = () => {
 };
 $('b-vermelho').onclick = e => { const v = document.body.classList.toggle('vermelho'); e.currentTarget.setAttribute('aria-pressed', v); };
 $('b-lista').onclick = () => { textos(); montarLocais(); $('lista').hidden = false; };
-$('b-alinhar').onclick = () => { if (ensaio) pararEnsaio(); if (dedo) usarDedo(false); if (CORPOS.lua.pos(Date.now()).alt < 0 && ref === 'lua' && CORPOS.saturno.pos(Date.now()).alt > 0) ref = 'saturno'; alvo = ref; montarAlvos(); montarRef(); $('alinhar').hidden = false; };
-document.querySelectorAll('[data-fechar]').forEach(b => b.onclick = () => $(b.dataset.fechar).hidden = true);
+$('b-alinhar').onclick = () => { if (ensaio) pararEnsaio(); if (dedo) usarDedo(false); if (CORPOS.lua.pos(Date.now()).alt < 0 && ref === 'lua' && CORPOS.saturno.pos(Date.now()).alt > 0) ref = 'saturno'; alvo = ref; montarAlvos(); montarRef(); erroAlinhar(); $('alinhar').hidden = false; ligarCamera(); };
+document.querySelectorAll('[data-fechar]').forEach(b => b.onclick = () => b.dataset.fechar === 'alinhar' ? fecharAlinhar() : $(b.dataset.fechar).hidden = true);
+let toque = 0; $('b-mira').onpointerdown = () => { toque = performance.now(); };
 $('b-mira').onclick = () => {
-  if (sensor) { const p = CORPOS[ref].pos(Date.now()), f = sensor.Z.map(v => -v); desvio = mod(p.az - Math.atan2(f[0], f[1]) / RAD); manual = true; }
-  $('alinhar').hidden = true; alvo = 'starlink'; montarAlvos();
+  if (!sensor) return erroAlinhar('O sensor de movimento não está respondendo. Feche o app e abra de novo.');
+  // Usa a direção de antes do toque, porque apertar o botão mexe o celular.
+  const n = performance.now(), T = n - toque < 900 ? toque : n, antes = rastro.filter(r => r[0] < T - 60 && r[0] > T - 360).map(r => r[1]);
+  const f = antes.length ? [0, 1, 2].map(k => antes.reduce((s, v) => s + v[k], 0) / antes.length) : sensor.Z.map(v => -v);
+  const p = CORPOS[ref].pos(Date.now()), alt = alturaDe(f);
+  if (Math.abs(alt - p.alt) > 12) return erroAlinhar(`Não bateu: ${ARTIGO[ref]} está a ${Math.round(p.alt)}° de altura e o celular aponta para ${Math.round(alt)}°.`);
+  desvio = mod(p.az - Math.atan2(f[0], f[1]) / RAD); manual = true; saiu = false; longe = 0; fecharAlinhar();
 };
-$('b-auto').onclick = () => { manual = false; desvio = null; $('alinhar').hidden = true; };
+$('b-auto').onclick = () => { manual = false; desvio = null; fecharAlinhar(); };
 /* Um dedo arrasta (só no modo Dedo), dois dão zoom, toque duplo volta ao tamanho normal. */
 const dedos = new Map(); let ultimo = { t: 0, x: 0, y: 0 }, andou = 0;
 const mudarZoom = z => { zoom = Math.max(.8, Math.min(6, z)); F = F0 * zoom; };
@@ -418,6 +457,7 @@ addEventListener('pointermove', e => {
 });
 for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, e => e.preventDefault());
 async function acordado() { try { await navigator.wakeLock?.request('screen'); } catch { } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saiu = true; rastro = []; if (video) fecharAlinhar(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('entrada').hidden) acordado(); });
 let recusou = false;
 $('b-comecar').onclick = async () => {
